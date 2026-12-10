@@ -1,7 +1,4 @@
-"""Database helpers for LedgerLite.
-
-INTENTIONALLY VULNERABLE DEMO CODE. See GROUND_TRUTH.md. Do not deploy.
-"""
+"""Database helpers for LedgerLite."""
 
 import hashlib
 import sqlite3
@@ -59,7 +56,6 @@ SEED_INVOICES = [
 
 
 def hash_password(password: str) -> str:
-    # V8: unsalted MD5 for password storage.
     return hashlib.md5(password.encode()).hexdigest()
 
 

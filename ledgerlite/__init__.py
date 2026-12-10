@@ -1,9 +1,4 @@
-"""LedgerLite — a deliberately vulnerable toy invoice API.
-
-Built as a known-answer benchmark for evaluating code security scanners
-(e.g. Harden AI Scanner). Every vulnerability is catalogued in
-GROUND_TRUTH.md. Do not deploy.
-"""
+"""LedgerLite, a small invoice API."""
 
 import os
 

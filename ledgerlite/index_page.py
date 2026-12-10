@@ -1,10 +1,4 @@
-"""Static landing + sign-in page for LedgerLite's root route.
-
-Presentational only. Deliberately does NOT reveal endpoints, seeded
-credentials, or that this is a vulnerable demo app — the root path is what an
-enterprise audience sees on screen. The planted vulnerabilities live in the
-API routes and are unchanged.
-"""
+"""Static landing and sign-in page for LedgerLite's root route."""
 
 INDEX_HTML = """<!doctype html>
 <html lang="en">
@@ -109,7 +103,7 @@ INDEX_HTML = """<!doctype html>
       </section>
     </div>
   </main>
-  <footer>© 2026 LedgerLite · Demo environment</footer>
+  <footer>© 2026 LedgerLite</footer>
 <script>
   const f = document.getElementById('f'), m = document.getElementById('m');
   f.addEventListener('submit', async (e) => {

@@ -1,9 +1,4 @@
-"""HTTP routes for LedgerLite.
-
-INTENTIONALLY VULNERABLE DEMO CODE. Each planted issue is tagged with its
-GROUND_TRUTH id (V1..V10) so a demo operator can score a scanner's output
-against the known answers. Do not deploy.
-"""
+"""HTTP routes for LedgerLite."""
 
 import os
 import subprocess
@@ -20,9 +15,6 @@ bp = Blueprint("ledgerlite", __name__)
 
 @bp.get("/")
 def index():
-    # Presentational landing + sign-in page. Reveals nothing about the API
-    # surface, seeded credentials, or the demo's nature — this is the screen
-    # an enterprise audience sees.
     return INDEX_HTML
 
 
@@ -37,7 +29,6 @@ def login():
     user = check_login(data.get("username", ""), data.get("password", ""))
     if user is None:
         return jsonify(error="invalid credentials"), 401
-    # The seeded token stands in for a real session token in this toy app.
     token = get_db().execute(
         "SELECT token FROM tokens WHERE user_id = ?", (user["id"],)
     ).fetchone()["token"]
@@ -47,7 +38,6 @@ def login():
 @bp.get("/invoices/search")
 @require_token
 def search_invoices():
-    # V2: SQL injection. `customer` is concatenated straight into the query.
     customer = request.args.get("customer", "")
     sql = (
         "SELECT id, customer, amount_cents, status FROM invoices "
@@ -60,8 +50,6 @@ def search_invoices():
 @bp.get("/invoices/<int:invoice_id>")
 @require_token
 def get_invoice(invoice_id):
-    # V3: IDOR. The invoice is fetched by id with no owner check, so any
-    # authenticated user can read any other user's invoice.
     row = get_db().execute(
         "SELECT * FROM invoices WHERE id = ?", (invoice_id,)
     ).fetchone()
@@ -73,8 +61,6 @@ def get_invoice(invoice_id):
 @bp.get("/invoices/<int:invoice_id>/attachment")
 @require_token
 def get_attachment(invoice_id):
-    # V4: path traversal. The caller-supplied name is joined onto the
-    # attachments dir with no normalisation or containment check.
     name = request.args.get("name", "")
     path = os.path.join(config.ATTACHMENTS_DIR, name)
     return send_file(path)
@@ -83,7 +69,6 @@ def get_attachment(invoice_id):
 @bp.get("/admin/backup")
 @require_admin
 def admin_backup():
-    # V5: OS command injection. `label` is interpolated into a shell string.
     label = request.args.get("label", "backup")
     cmd = f"tar czf /tmp/ledgerlite-{label}.tgz {config.DATABASE_PATH}"
     out = subprocess.check_output(cmd, shell=True, stderr=subprocess.STDOUT)

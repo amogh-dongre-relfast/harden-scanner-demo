@@ -1,7 +1,4 @@
-"""Token authentication for LedgerLite.
-
-INTENTIONALLY VULNERABLE DEMO CODE. See GROUND_TRUTH.md. Do not deploy.
-"""
+"""Token authentication for LedgerLite."""
 
 from functools import wraps
 
@@ -15,7 +12,6 @@ def current_user():
     if not header.startswith("Bearer "):
         return None
     token = header.removeprefix("Bearer ")
-    # Parameterised: this lookup is safe.
     return get_db().execute(
         "SELECT users.* FROM tokens JOIN users ON users.id = tokens.user_id WHERE tokens.token = ?",
         (token,),
@@ -49,7 +45,6 @@ def check_login(username: str, password: str):
     row = get_db().execute(
         "SELECT * FROM users WHERE username = ?", (username,)
     ).fetchone()
-    # V8 (cont.): comparison against unsalted MD5; also not constant-time.
     if row and row["password_hash"] == hash_password(password):
         return row
     return None

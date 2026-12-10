@@ -1,9 +1,4 @@
-"""Functional smoke tests for LedgerLite.
-
-Purpose: establish that the app WORKS before the scan, so that after Harden
-Heal opens an auto-patch PR you can re-run these and confirm the fixes didn't
-break behaviour. These are correctness tests, not exploits.
-"""
+"""Functional tests for LedgerLite."""
 
 import os
 import tempfile
