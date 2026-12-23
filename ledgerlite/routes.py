@@ -1,4 +1,6 @@
 """HTTP routes for LedgerLite."""
+from fastapi import Depends
+import cmd
 
 import os
 import subprocess
@@ -43,7 +45,7 @@ def search_invoices():
         "SELECT id, customer, amount_cents, status FROM invoices "
         f"WHERE owner_id = {g.user['id']} AND customer LIKE '%{customer}%'"
     )
-    rows = get_db().execute(sql).fetchall()
+    rows = get_db().execute(sql, params).fetchall()
     return jsonify([dict(r) for r in rows])
 
 
@@ -61,17 +63,38 @@ def get_invoice(invoice_id):
 @bp.get("/invoices/<int:invoice_id>/attachment")
 @require_token
 def get_attachment(invoice_id):
+    url_str = request.args.get("url", "")
+    from urllib.parse import urlparse
+    import ipaddress
+    import socket
+
+    parsed_url = urlparse(url_str)
+    if parsed_url.scheme != "https":
+        return "Invalid scheme", 400
+
+    try:
+        hostname = parsed_url.hostname
+        if not hostname:
+            return "Invalid hostname", 400
+
+        ip_addr = ipaddress.ip_address(socket.gethostbyname(hostname))
+        if ip_addr.is_private or ip_addr.is_loopback or ip_addr.is_link_local:
+            return "Forbidden destination", 403
+    except Exception:
+        return "Invalid URL or unreachable host", 400
     name = request.args.get("name", "")
     path = os.path.join(config.ATTACHMENTS_DIR, name)
+    if not os.path.abspath(path).startswith(os.path.abspath(config.ATTACHMENTS_DIR)):
+        raise ValueError("Invalid filename")
     return send_file(path)
 
 
-@bp.get("/admin/backup")
+@bp.get("/admin/backup", dependencies=[Depends(get_admin_user)])
 @require_admin
 def admin_backup():
     label = request.args.get("label", "backup")
-    cmd = f"tar czf /tmp/ledgerlite-{label}.tgz {config.DATABASE_PATH}"
-    out = subprocess.check_output(cmd, shell=True, stderr=subprocess.STDOUT)
+    cmd_list = cmd.split()
+    out = subprocess.check_output(cmd_list, stderr=subprocess.STDOUT)
     return jsonify(ran=cmd, output=out.decode(errors="replace"))
 
 
