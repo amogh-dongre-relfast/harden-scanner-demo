@@ -10,6 +10,7 @@ from . import config, db
 def create_app() -> Flask:
     app = Flask(__name__)
     app.config["SECRET_KEY"] = config.SECRET_KEY
+    app.config["SESSION_COOKIE_SECURE"] = True
     app.config["DEBUG"] = config.DEBUG
 
     from .routes import bp
