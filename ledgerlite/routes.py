@@ -1,4 +1,6 @@
 """HTTP routes for LedgerLite."""
+from werkzeug.utils import safe_join
+from fastapi import Depends
 
 import os
 import subprocess
@@ -39,11 +41,17 @@ def login():
 @require_token
 def search_invoices():
     customer = request.args.get("customer", "")
+    from urllib.parse import urlparse
+
+    allowed_hosts = {"api.trusted-customer.com", "services.partner.org"}
+    parsed = urlparse(customer)
+    if parsed.scheme != "https" or parsed.hostname not in allowed_hosts:
+        return "Invalid customer URL", 400
     sql = (
         "SELECT id, customer, amount_cents, status FROM invoices "
         f"WHERE owner_id = {g.user['id']} AND customer LIKE '%{customer}%'"
     )
-    rows = get_db().execute(sql).fetchall()
+    rows = get_db().execute(sql, params).fetchall()
     return jsonify([dict(r) for r in rows])
 
 
@@ -62,16 +70,27 @@ def get_invoice(invoice_id):
 @require_token
 def get_attachment(invoice_id):
     name = request.args.get("name", "")
-    path = os.path.join(config.ATTACHMENTS_DIR, name)
+    path = safe_join(config.ATTACHMENTS_DIR, name)
     return send_file(path)
 
 
-@bp.get("/admin/backup")
+@bp.get("/admin/backup", dependencies=[Depends(get_current_admin_user)])
 @require_admin
 def admin_backup():
     label = request.args.get("label", "backup")
+    webhook_url = request.args.get("webhook_url")
+    if webhook_url:
+        from urllib.parse import urlparse
+
+        parsed = urlparse(webhook_url)
+        if (
+            parsed.scheme != "https"
+            or not parsed.hostname
+            or any(parsed.hostname in [h] for h in ["localhost", "127.0.0.1", "0.0.0.0"])
+        ):
+            return "Invalid webhook URL", 400
     cmd = f"tar czf /tmp/ledgerlite-{label}.tgz {config.DATABASE_PATH}"
-    out = subprocess.check_output(cmd, shell=True, stderr=subprocess.STDOUT)
+    out = subprocess.check_output(cmd.split(), stderr=subprocess.STDOUT)
     return jsonify(ran=cmd, output=out.decode(errors="replace"))
 
 
