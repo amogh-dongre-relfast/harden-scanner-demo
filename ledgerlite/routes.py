@@ -1,3 +1,5 @@
+from werkzeug.utils import safe_join
+import shlex
 """HTTP routes for LedgerLite."""
 
 import os
@@ -43,7 +45,7 @@ def search_invoices():
         "SELECT id, customer, amount_cents, status FROM invoices "
         f"WHERE owner_id = {g.user['id']} AND customer LIKE '%{customer}%'"
     )
-    rows = get_db().execute(sql).fetchall()
+    rows = get_db().execute(sql, (customer,)).fetchall()
     return jsonify([dict(r) for r in rows])
 
 
@@ -62,16 +64,25 @@ def get_invoice(invoice_id):
 @require_token
 def get_attachment(invoice_id):
     name = request.args.get("name", "")
-    path = os.path.join(config.ATTACHMENTS_DIR, name)
+    webhook_url = request.args.get("webhook_url", "")
+    from urllib.parse import urlparse
+
+    parsed_url = urlparse(webhook_url)
+    allowed_domains = ["example.com", "trusted-webhook.org"]
+    if parsed_url.scheme != "https" or parsed_url.hostname not in allowed_domains:
+        return "Invalid webhook URL", 400
+    path = safe_join(config.ATTACHMENTS_DIR, name)
     return send_file(path)
 
 
-@bp.get("/admin/backup")
+from fastapi import Depends
+from .auth import get_admin_user
+@bp.get("/admin/backup", dependencies=[Depends(get_admin_user)])
 @require_admin
 def admin_backup():
     label = request.args.get("label", "backup")
     cmd = f"tar czf /tmp/ledgerlite-{label}.tgz {config.DATABASE_PATH}"
-    out = subprocess.check_output(cmd, shell=True, stderr=subprocess.STDOUT)
+    out = subprocess.check_output(shlex.split(cmd), stderr=subprocess.STDOUT)
     return jsonify(ran=cmd, output=out.decode(errors="replace"))
 
 

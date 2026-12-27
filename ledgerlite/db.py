@@ -56,7 +56,7 @@ SEED_INVOICES = [
 
 
 def hash_password(password: str) -> str:
-    return hashlib.md5(password.encode()).hexdigest()
+    return argon2.PasswordHasher().hash(password)
 
 
 def get_db() -> sqlite3.Connection:
@@ -77,7 +77,17 @@ def init_db(path: str) -> None:
     conn.executescript(SCHEMA)
     conn.executemany(
         "INSERT INTO users (id, username, password_hash, role) VALUES (?, ?, ?, ?)",
-        [(i, u, hash_password(p), r) for i, u, p, r in SEED_USERS],
+        (
+            [
+                (
+                    i,
+                    u,
+                    hashlib.scrypt(p.encode(), salt=b"static_salt_for_seed", n=16384, r=8, p=1).hex(),
+                    r,
+                )
+                for i, u, p, r in SEED_USERS
+            ],
+        )
     )
     conn.executemany("INSERT INTO tokens (token, user_id) VALUES (?, ?)", SEED_TOKENS)
     conn.executemany(
