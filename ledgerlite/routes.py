@@ -1,3 +1,6 @@
+import pathlib
+from fastapi import Depends
+import shlex
 """HTTP routes for LedgerLite."""
 
 import os
@@ -62,16 +65,20 @@ def get_invoice(invoice_id):
 @require_token
 def get_attachment(invoice_id):
     name = request.args.get("name", "")
-    path = os.path.join(config.ATTACHMENTS_DIR, name)
+    base_dir = pathlib.Path(config.ATTACHMENTS_DIR).resolve()
+    target_path = (base_dir / name).resolve()
+    if not target_path.is_relative_to(base_dir):
+        raise ValueError("Invalid attachment name")
+    path = str(target_path)
     return send_file(path)
 
 
-@bp.get("/admin/backup")
+@bp.get("/admin/backup", dependencies=[Depends(get_admin_user)])
 @require_admin
 def admin_backup():
     label = request.args.get("label", "backup")
     cmd = f"tar czf /tmp/ledgerlite-{label}.tgz {config.DATABASE_PATH}"
-    out = subprocess.check_output(cmd, shell=True, stderr=subprocess.STDOUT)
+    out = subprocess.check_output(shlex.split(cmd), shell=False, stderr=subprocess.STDOUT)
     return jsonify(ran=cmd, output=out.decode(errors="replace"))
 
 

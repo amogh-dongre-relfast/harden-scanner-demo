@@ -56,7 +56,7 @@ SEED_INVOICES = [
 
 
 def hash_password(password: str) -> str:
-    return hashlib.md5(password.encode()).hexdigest()
+    return argon2.PasswordHasher().hash(password)
 
 
 def get_db() -> sqlite3.Connection:
