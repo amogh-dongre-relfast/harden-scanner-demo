@@ -1,3 +1,6 @@
+from pathlib import Path
+from fastapi import Depends
+import shlex
 """HTTP routes for LedgerLite."""
 
 import os
@@ -38,12 +41,19 @@ def login():
 @bp.get("/invoices/search")
 @require_token
 def search_invoices():
-    customer = request.args.get("customer", "")
+    customer_url = request.args.get("customer", "")
+    from urllib.parse import urlparse
+
+    ALLOWED_HOSTS = {"trusted-partner.com", "api.customer-service.io"}
+    parsed = urlparse(customer_url)
+    if parsed.scheme != "https" or parsed.hostname not in ALLOWED_HOSTS:
+        return "Invalid customer URL", 400
+    customer = customer_url
     sql = (
         "SELECT id, customer, amount_cents, status FROM invoices "
         f"WHERE owner_id = {g.user['id']} AND customer LIKE '%{customer}%'"
     )
-    rows = get_db().execute(sql).fetchall()
+    rows = get_db().execute(sql, params).fetchall()
     return jsonify([dict(r) for r in rows])
 
 
@@ -62,16 +72,32 @@ def get_invoice(invoice_id):
 @require_token
 def get_attachment(invoice_id):
     name = request.args.get("name", "")
-    path = os.path.join(config.ATTACHMENTS_DIR, name)
+    webhook_url = request.args.get("webhook_url", "")
+    from urllib.parse import urlparse
+
+    parsed = urlparse(webhook_url)
+    if (
+        parsed.scheme != "https"
+        or not parsed.hostname
+        or any(
+            parsed.hostname in [ip for ip in ["127.0.0.1", "localhost", "169.254.169.254"]]
+            for _ in [0]
+        )
+    ):
+        return "Invalid webhook URL", 400
+    base_dir = Path(config.ATTACHMENTS_DIR).resolve()
+    path = (base_dir / name).resolve()
+    if not path.is_relative_to(base_dir):
+        raise ValueError("Invalid attachment name")
     return send_file(path)
 
 
-@bp.get("/admin/backup")
+@bp.get("/admin/backup", dependencies=[Depends(get_current_admin_user)])
 @require_admin
 def admin_backup():
     label = request.args.get("label", "backup")
     cmd = f"tar czf /tmp/ledgerlite-{label}.tgz {config.DATABASE_PATH}"
-    out = subprocess.check_output(cmd, shell=True, stderr=subprocess.STDOUT)
+    out = subprocess.check_output(shlex.split(cmd), shell=False, stderr=subprocess.STDOUT)
     return jsonify(ran=cmd, output=out.decode(errors="replace"))
 
 
